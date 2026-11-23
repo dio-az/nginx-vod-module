@@ -96,12 +96,10 @@ thumb_grabber_process_init(vod_log_t* log) {
 }
 
 static void
-thumb_grabber_free_state(void* context) {
-	thumb_grabber_state_t* state = (thumb_grabber_state_t*)context;
-
-	av_packet_free(&state->output_packet);
+thumb_grabber_free_codecs(thumb_grabber_state_t* state) {
 	if (state->resize_buffer != NULL) {
 		av_freep(state->resize_buffer);
+		state->resize_buffer = NULL;
 	}
 	av_frame_free(&state->decoded_frame);
 	avcodec_free_context(&state->encoder);
@@ -113,6 +111,14 @@ thumb_grabber_free_state(void* context) {
 		state->decoder->extradata_size = 0;
 	}
 	avcodec_free_context(&state->decoder);
+}
+
+static void
+thumb_grabber_free_state(void* context) {
+	thumb_grabber_state_t* state = (thumb_grabber_state_t*)context;
+
+	av_packet_free(&state->output_packet);
+	thumb_grabber_free_codecs(state);
 }
 
 static vod_status_t
@@ -780,6 +786,9 @@ thumb_grabber_write_frame(thumb_grabber_state_t* state) {
 		);
 		return VOD_UNEXPECTED;
 	}
+
+	// don't hold codec buffers while sending
+	thumb_grabber_free_codecs(state);
 
 	rc = state->write_callback(
 		state->write_context, state->output_packet->data, state->output_packet->size
