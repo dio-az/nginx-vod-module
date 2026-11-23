@@ -208,7 +208,7 @@ ngx_http_vod_thumb_parse_dimensions(
 		start_pos++; // skip the w
 
 		start_pos = parse_utils_extract_uint32_token(start_pos, end_pos, &result->width);
-		if (result->width <= 0) {
+		if (result->width <= 0 || result->width > THUMB_MAX_DIMENSION) {
 			return NULL;
 		}
 
@@ -220,7 +220,7 @@ ngx_http_vod_thumb_parse_dimensions(
 		start_pos++; // skip the h
 
 		start_pos = parse_utils_extract_uint32_token(start_pos, end_pos, &result->height);
-		if (result->height <= 0) {
+		if (result->height <= 0 || result->height > THUMB_MAX_DIMENSION) {
 			return NULL;
 		}
 

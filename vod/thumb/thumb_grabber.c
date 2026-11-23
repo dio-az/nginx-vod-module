@@ -559,8 +559,8 @@ thumb_grabber_decode_frame(thumb_grabber_state_t* state, u_char* buffer) {
 
 static vod_status_t
 thumb_grabber_get_output_size(thumb_grabber_state_t* state, int* width, int* height) {
-	int output_width;
-	int output_height;
+	long output_width;
+	long output_height;
 #if (VOD_HAVE_LIB_SW_SCALE)
 	AVRational aspect;
 	double aspect_d;
@@ -600,6 +600,19 @@ thumb_grabber_get_output_size(thumb_grabber_state_t* state, int* width, int* hei
 	if (output_width <= 0 || output_height <= 0) {
 		vod_log_error(
 			VOD_LOG_ERR, state->request_context->log, 0, "thumb_grabber_get_output_size: output width/height is zero"
+		);
+		return VOD_BAD_REQUEST;
+	}
+
+	if (output_width > THUMB_MAX_DIMENSION || output_height > THUMB_MAX_DIMENSION) {
+		vod_log_error(
+			VOD_LOG_ERR,
+			state->request_context->log,
+			0,
+			"thumb_grabber_get_output_size: output dimensions %l x %l exceed max %d",
+			output_width,
+			output_height,
+			THUMB_MAX_DIMENSION
 		);
 		return VOD_BAD_REQUEST;
 	}
