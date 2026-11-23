@@ -5,6 +5,9 @@
 #include "../media_format.h"
 #include "../media_set.h"
 
+// constants
+#define THUMB_MAX_DIMENSION (4096)
+
 // functions
 void thumb_grabber_process_init(vod_log_t* log);
 
