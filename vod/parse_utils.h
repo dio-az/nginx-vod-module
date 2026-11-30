@@ -17,4 +17,6 @@ u_char* parse_utils_extract_uint32_token(u_char* start_pos, u_char* end_pos, uin
 
 u_char* parse_utils_extract_track_tokens(u_char* start_pos, u_char* end_pos, track_mask_t* result);
 
+bool_t parse_utils_has_dot_dot_segment(vod_str_t* path);
+
 #endif // __PARSE_UTILS_H__

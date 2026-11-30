@@ -998,6 +998,18 @@ ngx_http_vod_parse_uri_path(
 			return rc;
 		}
 
+		// reject path traversal via merged multi uri parts
+		if (parse_utils_has_dot_dot_segment(&cur_source->stripped_uri)) {
+			ngx_log_error(
+				NGX_LOG_ERR,
+				r->connection->log,
+				0,
+				"ngx_http_vod_parse_uri_path: uri \"%V\" contains a .. segment",
+				&cur_source->stripped_uri
+			);
+			return ngx_http_vod_status_to_ngx_error(r, VOD_BAD_REQUEST);
+		}
+
 		has_tracks = FALSE;
 		for (media_type = 0; media_type < MEDIA_TYPE_COUNT; media_type++) {
 			vod_track_mask_and_bits(

@@ -156,6 +156,40 @@ test_extract_track_tokens() {
 	return success;
 }
 
+bool_t
+test_has_dot_dot_segment() {
+	bool_t success = TRUE;
+	static ngx_str_t dot_dot_tests[] = {
+		ngx_string("/pd/../a.mp4"),
+		ngx_string("/pd/.."),
+		ngx_null_string,
+	};
+	static ngx_str_t clean_tests[] = {
+		ngx_string("/pd/./a.mp4"),
+		ngx_string("/pd/.a.mp4"),
+		ngx_string("/pd/a..mp4"),
+		ngx_string("/pd/..a/a.mp4"),
+		ngx_null_string,
+	};
+	ngx_str_t* cur_test;
+
+	for (cur_test = dot_dot_tests; cur_test->len; cur_test++) {
+		if (!parse_utils_has_dot_dot_segment(cur_test)) {
+			printf("Error: %s - expected a .. segment\n", cur_test->data);
+			success = FALSE;
+		}
+	}
+
+	for (cur_test = clean_tests; cur_test->len; cur_test++) {
+		if (parse_utils_has_dot_dot_segment(cur_test)) {
+			printf("Error: %s - expected no .. segment\n", cur_test->data);
+			success = FALSE;
+		}
+	}
+
+	return success;
+}
+
 int
 main() {
 	pool = ngx_create_pool(1024 * 1024, &ngx_log);
@@ -177,6 +211,11 @@ main() {
 
 	if (!test_extract_track_tokens()) {
 		printf("One or more extract track tokens tests failed.\n");
+		return 1;
+	}
+
+	if (!test_has_dot_dot_segment()) {
+		printf("One or more .. segment tests failed.\n");
 		return 1;
 	}
 

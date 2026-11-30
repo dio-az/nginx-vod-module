@@ -191,3 +191,17 @@ parse_utils_extract_track_tokens(u_char* start_pos, u_char* end_pos, track_mask_
 	}
 	return start_pos;
 }
+
+bool_t
+parse_utils_has_dot_dot_segment(vod_str_t* path) {
+	u_char* end_pos = path->data + path->len;
+	u_char* p;
+
+	for (p = path->data; p + 3 <= end_pos; p++) {
+		if (p[0] == '/' && p[1] == '.' && p[2] == '.' && (p + 3 == end_pos || p[3] == '/')) {
+			return TRUE;
+		}
+	}
+
+	return FALSE;
+}
