@@ -119,6 +119,43 @@ test_parse_variable_base64_string() {
 	return success;
 }
 
+bool_t
+test_extract_track_tokens() {
+	bool_t success = TRUE;
+	static ngx_str_t invalid_tests[] = {
+		ngx_string("v65"),
+		ngx_string("a65"),
+		ngx_string("v4294967295"),
+		ngx_null_string,
+	};
+	ngx_str_t valid = ngx_string("v64");
+	track_mask_t mask[MEDIA_TYPE_COUNT];
+	track_mask_t zero_mask[MEDIA_TYPE_COUNT];
+	ngx_str_t* cur_test;
+	u_char* end_pos;
+	u_char* ret;
+
+	ngx_memzero(zero_mask, sizeof(zero_mask));
+
+	ngx_memzero(mask, sizeof(mask));
+	end_pos = valid.data + valid.len;
+	ret = parse_utils_extract_track_tokens(valid.data, end_pos, mask);
+	assert(ret == end_pos);
+	assert(vod_is_bit_set(mask[MEDIA_TYPE_VIDEO], MAX_TRACK_COUNT - 1));
+
+	for (cur_test = invalid_tests; cur_test->len; cur_test++) {
+		ngx_memzero(mask, sizeof(mask));
+		end_pos = cur_test->data + cur_test->len;
+		ret = parse_utils_extract_track_tokens(cur_test->data, end_pos, mask);
+		if (ret == end_pos || ngx_memcmp(mask, zero_mask, sizeof(mask)) != 0) {
+			printf("Error: %s - expected parse failure\n", cur_test->data);
+			success = FALSE;
+		}
+	}
+
+	return success;
+}
+
 int
 main() {
 	pool = ngx_create_pool(1024 * 1024, &ngx_log);
@@ -135,6 +172,11 @@ main() {
 
 	if (!test_parse_variable_base64_string()) {
 		printf("One or more parse variable base64 tests failed.\n");
+		return 1;
+	}
+
+	if (!test_extract_track_tokens()) {
+		printf("One or more extract track tokens tests failed.\n");
 		return 1;
 	}
 

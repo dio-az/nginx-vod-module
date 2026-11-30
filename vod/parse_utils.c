@@ -177,8 +177,10 @@ parse_utils_extract_track_tokens(u_char* start_pos, u_char* end_pos, track_mask_
 		if (stream_index == 0) {
 			// no index => all streams of the media type
 			vod_track_mask_set_all_bits(result[media_type]);
-		} else {
+		} else if (stream_index <= MAX_TRACK_COUNT) {
 			vod_set_bit(result[media_type], stream_index - 1);
+		} else {
+			return start_pos;
 		}
 
 		start_pos = next_pos;
