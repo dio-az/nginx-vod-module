@@ -1299,6 +1299,7 @@ m3u8_builder_build_master_playlist(
 	bool_t iframe_playlist;
 	size_t max_video_stream_inf;
 	size_t base_url_len;
+	size_t variant_uri_size = 0;
 	size_t result_size;
 	u_char* p;
 	bool_t alternative_audio;
@@ -1389,8 +1390,10 @@ m3u8_builder_build_master_playlist(
 				cur_track = cur_track_ptr[1];
 			}
 
-			variant_set_size += vod_max(cur_track->file_info.uri.len, media_set->uri.len);
+			variant_uri_size += vod_max(cur_track->file_info.uri.len, media_set->uri.len);
 		}
+
+		variant_set_size += variant_uri_size;
 	}
 
 	result_size += (size_t)variant_set_size * variant_set_count;
@@ -1404,7 +1407,8 @@ m3u8_builder_build_master_playlist(
 		      + (sizeof("\"\n\n") - 1))
 		     + (base_url_len - conf->index_file_name_prefix.len + conf->iframes_file_name_prefix.len)
 		     + (sizeof(m3u8_stream_inf_video_range_sdr) - 1))
-			* adaptation_sets.first->count;
+				* adaptation_sets.first->count
+			+ variant_uri_size;
 	}
 
 #if (NGX_HAVE_OPENSSL_EVP)
