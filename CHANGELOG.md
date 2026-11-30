@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.11.3](https://github.com/dio-az/nginx-vod-module/compare/v1.11.2...v1.11.3) (2026-11-30)
+
+### Security
+
+- Reject path traversal in multi-URI requests ([GHSA-cqq6-p87v-vcg6](https://github.com/dio-az/nginx-vod-module/security/advisories/GHSA-cqq6-p87v-vcg6))
+- Fix HLS master playlist buffer overflow for I-frame variants ([GHSA-f854-m8mm-vf74](https://github.com/dio-az/nginx-vod-module/security/advisories/GHSA-f854-m8mm-vf74))
+- Cap thumbnail output dimensions and free codec buffers early ([GHSA-97hp-m5w6-hvj5](https://github.com/dio-az/nginx-vod-module/security/advisories/GHSA-97hp-m5w6-hvj5))
+- Reject out-of-range track indices ([GHSA-rrrv-xfph-3rmr](https://github.com/dio-az/nginx-vod-module/security/advisories/GHSA-rrrv-xfph-3rmr))
+
+### Bug Fixes
+
+- Fix subtitle segment content type ([#179](https://github.com/dio-az/nginx-vod-module/pull/179))
+- Ensure sidx matches the actual segment size ([#178](https://github.com/dio-az/nginx-vod-module/pull/178))
+- Write track `language` in mdhd atom ([#177](https://github.com/dio-az/nginx-vod-module/pull/177))
+
 ## [1.11.2](https://github.com/dio-az/nginx-vod-module/compare/v1.11.1...v1.11.2) (2026-11-02)
 
 ### Bug Fixes
