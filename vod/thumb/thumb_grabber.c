@@ -96,12 +96,10 @@ thumb_grabber_process_init(vod_log_t* log) {
 }
 
 static void
-thumb_grabber_free_state(void* context) {
-	thumb_grabber_state_t* state = (thumb_grabber_state_t*)context;
-
-	av_packet_free(&state->output_packet);
+thumb_grabber_free_codecs(thumb_grabber_state_t* state) {
 	if (state->resize_buffer != NULL) {
 		av_freep(state->resize_buffer);
+		state->resize_buffer = NULL;
 	}
 	av_frame_free(&state->decoded_frame);
 	avcodec_free_context(&state->encoder);
@@ -113,6 +111,14 @@ thumb_grabber_free_state(void* context) {
 		state->decoder->extradata_size = 0;
 	}
 	avcodec_free_context(&state->decoder);
+}
+
+static void
+thumb_grabber_free_state(void* context) {
+	thumb_grabber_state_t* state = (thumb_grabber_state_t*)context;
+
+	av_packet_free(&state->output_packet);
+	thumb_grabber_free_codecs(state);
 }
 
 static vod_status_t
@@ -559,8 +565,8 @@ thumb_grabber_decode_frame(thumb_grabber_state_t* state, u_char* buffer) {
 
 static vod_status_t
 thumb_grabber_get_output_size(thumb_grabber_state_t* state, int* width, int* height) {
-	int output_width;
-	int output_height;
+	long output_width;
+	long output_height;
 #if (VOD_HAVE_LIB_SW_SCALE)
 	AVRational aspect;
 	double aspect_d;
@@ -600,6 +606,19 @@ thumb_grabber_get_output_size(thumb_grabber_state_t* state, int* width, int* hei
 	if (output_width <= 0 || output_height <= 0) {
 		vod_log_error(
 			VOD_LOG_ERR, state->request_context->log, 0, "thumb_grabber_get_output_size: output width/height is zero"
+		);
+		return VOD_BAD_REQUEST;
+	}
+
+	if (output_width > THUMB_MAX_DIMENSION || output_height > THUMB_MAX_DIMENSION) {
+		vod_log_error(
+			VOD_LOG_ERR,
+			state->request_context->log,
+			0,
+			"thumb_grabber_get_output_size: output dimensions %l x %l exceed max %d",
+			output_width,
+			output_height,
+			THUMB_MAX_DIMENSION
 		);
 		return VOD_BAD_REQUEST;
 	}
@@ -767,6 +786,9 @@ thumb_grabber_write_frame(thumb_grabber_state_t* state) {
 		);
 		return VOD_UNEXPECTED;
 	}
+
+	// don't hold codec buffers while sending
+	thumb_grabber_free_codecs(state);
 
 	rc = state->write_callback(
 		state->write_context, state->output_packet->data, state->output_packet->size
