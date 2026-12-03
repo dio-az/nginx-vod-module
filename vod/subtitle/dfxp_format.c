@@ -497,7 +497,11 @@ dfxp_append_text_content(xmlNode* cur_node, u_char* p) {
 				if (p > start && p[-1] == ' ') {
 					p--;
 				}
-				*p++ = '\n';
+
+				// an empty line would end the WebVTT cue
+				if (p > start && p[-1] != '\n') {
+					*p++ = '\n';
+				}
 				break;
 			}
 
