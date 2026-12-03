@@ -397,12 +397,26 @@ dfxp_parse(
 	);
 }
 
+// NOTE: whitespace is handled as xml:space="default": runs collapse to one space, dropped at the
+// start and around line breaks
 static u_char*
-dfxp_append_string(u_char* p, u_char* s) {
-	// NOTE: not using strcpy as it would require an extra strlen to get the end position
-	while (*s) {
-		*p++ = *s++;
+dfxp_append_text(u_char* start, u_char* p, u_char* s) {
+	for (; *s; s++) {
+		switch (*s) {
+		case ' ':
+		case '\t':
+		case CR:
+		case LF:
+			if (p > start && p[-1] != ' ' && p[-1] != '\n') {
+				*p++ = ' ';
+			}
+			break;
+
+		default:
+			*p++ = *s;
+		}
 	}
+
 	return p;
 }
 
@@ -459,6 +473,7 @@ static u_char*
 dfxp_append_text_content(xmlNode* cur_node, u_char* p) {
 	xmlNode* node_stack[DFXP_MAX_STACK_DEPTH];
 	unsigned node_stack_pos = 0;
+	u_char* start = p;
 
 	for (;;) {
 		// traverse the tree dfs order
@@ -474,12 +489,19 @@ dfxp_append_text_content(xmlNode* cur_node, u_char* p) {
 		switch (cur_node->type) {
 		case XML_TEXT_NODE:
 		case XML_CDATA_SECTION_NODE:
-			p = dfxp_append_string(p, cur_node->content);
+			p = dfxp_append_text(start, p, cur_node->content);
 			break;
 
 		case XML_ELEMENT_NODE:
 			if (vod_strcmp(cur_node->name, DFXP_ELEMENT_BR) == 0) {
-				*p++ = '\n';
+				if (p > start && p[-1] == ' ') {
+					p--;
+				}
+
+				// an empty line would end the WebVTT cue
+				if (p > start && p[-1] != '\n') {
+					*p++ = '\n';
+				}
 				break;
 			}
 
