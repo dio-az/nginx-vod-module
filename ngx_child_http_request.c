@@ -139,6 +139,8 @@ ngx_child_request_wev_handler(ngx_http_request_t* r) {
 	// get the final error code
 	rc = ctx->error_code;
 	if (rc == NGX_OK && is_in_memory(ctx) && u != NULL) {
+		// switch the log context to the subrequest so nginx appends its URI and upstream
+		ngx_http_set_log_request(r->connection->log, sr);
 		switch (u->headers_in.status_n) {
 		case NGX_HTTP_OK:
 		case NGX_HTTP_PARTIAL_CONTENT:
@@ -212,6 +214,7 @@ ngx_child_request_wev_handler(ngx_http_request_t* r) {
 			rc = NGX_HTTP_BAD_GATEWAY;
 			break;
 		}
+		ngx_http_set_log_request(r->connection->log, r);
 	} else if (rc == NGX_ERROR) {
 		ngx_log_debug0(
 			NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "ngx_child_request_wev_handler: got error -1, changing to 502"
