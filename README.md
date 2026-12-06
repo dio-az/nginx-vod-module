@@ -140,7 +140,7 @@ docker run --rm -p 8000:8000 nginx-vod-module
 The `demo` folder simulates the upstream servers. Serve it on port `8080`, for example:
 
 ```sh
-npx http-server demo -p 8080
+npx serve demo -l 8080
 ```
 
 > [!NOTE]
