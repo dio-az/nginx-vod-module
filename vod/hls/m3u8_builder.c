@@ -19,6 +19,7 @@ static const u_char m3u8_playlist_vod[] = "#EXT-X-PLAYLIST-TYPE:VOD\n";
 static const u_char m3u8_playlist_event[] = "#EXT-X-PLAYLIST-TYPE:EVENT\n";
 static const u_char m3u8_endlist[] = "#EXT-X-ENDLIST\n";
 static const u_char m3u8_independent_segments[] = "#EXT-X-INDEPENDENT-SEGMENTS\n";
+static const char m3u8_start[] = "#EXT-X-START:TIME-OFFSET=%uD.%03uD,PRECISE=YES\n";
 static const u_char m3u8_discontinuity[] = "#EXT-X-DISCONTINUITY\n";
 static const u_char m3u8_iframes_only[] = "#EXT-X-I-FRAMES-ONLY\n";
 static const char m3u8_byterange[] = "#EXT-X-BYTERANGE:%uD@%uD\n";
@@ -674,6 +675,10 @@ m3u8_builder_build_index_playlist(
 		result_size += sizeof(m3u8_independent_segments) - 1;
 	}
 
+	if (media_set->type == MEDIA_SET_VOD && media_set->presentation_start_offset != 0) {
+		result_size += (sizeof(m3u8_start) - 1) + 2 * VOD_INT32_LEN;
+	}
+
 #if (NGX_HAVE_OPENSSL_EVP)
 	if (encryption_params->type != HLS_ENC_NONE && suffix != &m3u8_vtt_suffix) {
 		result_size += m3u8_builder_get_encryption_size(
@@ -709,6 +714,15 @@ m3u8_builder_build_index_playlist(
 	    && (media_set->track_count[MEDIA_TYPE_VIDEO] != 0
 	        || media_set->track_count[MEDIA_TYPE_AUDIO] != 0)) {
 		p = vod_copy(p, m3u8_independent_segments, sizeof(m3u8_independent_segments) - 1);
+	}
+
+	if (media_set->type == MEDIA_SET_VOD && media_set->presentation_start_offset != 0) {
+		p = vod_sprintf(
+			p,
+			m3u8_start,
+			media_set->presentation_start_offset / 1000,
+			media_set->presentation_start_offset % 1000
+		);
 	}
 
 #if (NGX_HAVE_OPENSSL_EVP)
@@ -1337,6 +1351,10 @@ m3u8_builder_build_master_playlist(
 		result_size += sizeof(m3u8_independent_segments) - 1;
 	}
 
+	if (media_set->type == MEDIA_SET_VOD && media_set->presentation_start_offset != 0) {
+		result_size += (sizeof(m3u8_start) - 1) + 2 * VOD_INT32_LEN;
+	}
+
 	max_video_stream_inf =
 		((sizeof(m3u8_stream_inf_video) - 1) + 5 * VOD_INT32_LEN + 2 * MAX_CODEC_NAME_SIZE + 1) // ','
 		+ ((sizeof(m3u8_stream_inf_average_bandwidth) - 1) + VOD_INT32_LEN)
@@ -1433,6 +1451,15 @@ m3u8_builder_build_master_playlist(
 
 	if (media_set->segmenter_conf->align_to_key_frames) {
 		p = vod_copy(p, m3u8_independent_segments, sizeof(m3u8_independent_segments) - 1);
+	}
+
+	if (media_set->type == MEDIA_SET_VOD && media_set->presentation_start_offset != 0) {
+		p = vod_sprintf(
+			p,
+			m3u8_start,
+			media_set->presentation_start_offset / 1000,
+			media_set->presentation_start_offset % 1000
+		);
 	}
 
 #if (NGX_HAVE_OPENSSL_EVP)
