@@ -35,6 +35,7 @@ enum {
 	MEDIA_SET_PARAM_NOTIFICATIONS,
 	MEDIA_SET_PARAM_CLIP_FROM,
 	MEDIA_SET_PARAM_CLIP_TO,
+	MEDIA_SET_PARAM_PRESENTATION_START_OFFSET,
 	MEDIA_SET_PARAM_CACHE,
 	MEDIA_SET_PARAM_CLOSED_CAPTIONS,
 
@@ -239,6 +240,7 @@ static json_object_key_def_t media_set_params[] = {
 	{vod_string("notifications"), VOD_JSON_ARRAY, MEDIA_SET_PARAM_NOTIFICATIONS},
 	{vod_string("clipFrom"), VOD_JSON_INT, MEDIA_SET_PARAM_CLIP_FROM},
 	{vod_string("clipTo"), VOD_JSON_INT, MEDIA_SET_PARAM_CLIP_TO},
+	{vod_string("presentationStartOffset"), VOD_JSON_INT, MEDIA_SET_PARAM_PRESENTATION_START_OFFSET},
 	{vod_string("cache"), VOD_JSON_BOOL, MEDIA_SET_PARAM_CACHE},
 	{vod_string("closedCaptions"), VOD_JSON_ARRAY, MEDIA_SET_PARAM_CLOSED_CAPTIONS},
 	{vod_null_string, 0, 0},
@@ -1537,6 +1539,43 @@ media_set_live_init_clip_times(
 }
 
 static vod_status_t
+media_set_parse_presentation_start_offset(
+	request_context_t* request_context, vod_json_value_t* value, media_clip_source_t* source, media_set_t* media_set
+) {
+	if (value->v.num.num < 0) {
+		vod_log_error(
+			VOD_LOG_ERR,
+			request_context->log,
+			0,
+			"media_set_parse_presentation_start_offset: presentationStartOffset cannot be negative"
+		);
+		return VOD_BAD_MAPPING;
+	}
+
+	if (value->v.num.num > MAX_SEQUENCE_DURATION) {
+		vod_log_error(
+			VOD_LOG_ERR,
+			request_context->log,
+			0,
+			"media_set_parse_presentation_start_offset: presentationStartOffset %L too large",
+			value->v.num.num
+		);
+		return VOD_BAD_MAPPING;
+	}
+
+	// the offset is relative to the start of the presentation, it does not apply when the request
+	// clips the presentation. live streams are skipped by the m3u8 builder, the playlist type is
+	// not known yet at this point
+	if (source->clip_from != 0) {
+		return VOD_OK;
+	}
+
+	media_set->presentation_start_offset = value->v.num.num;
+
+	return VOD_OK;
+}
+
+static vod_status_t
 media_set_parse_first_clip_start_offset(
 	request_context_t* request_context, media_clip_timing_t* timing, int64_t first_clip_start_offset
 ) {
@@ -2507,6 +2546,15 @@ media_set_parse_json(
 	if (params[MEDIA_SET_PARAM_CLOSED_CAPTIONS] != NULL) {
 		rc = media_set_parse_closed_captions(
 			request_context, result, &params[MEDIA_SET_PARAM_CLOSED_CAPTIONS]->v.arr
+		);
+		if (rc != VOD_OK) {
+			return rc;
+		}
+	}
+
+	if (params[MEDIA_SET_PARAM_PRESENTATION_START_OFFSET] != NULL) {
+		rc = media_set_parse_presentation_start_offset(
+			request_context, params[MEDIA_SET_PARAM_PRESENTATION_START_OFFSET], source, result
 		);
 		if (rc != VOD_OK) {
 			return rc;
