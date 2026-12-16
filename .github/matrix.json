@@ -42,7 +42,7 @@
     "server": "nginx",
     "server-version": "1.30",
     "build-mode": "--add-module",
-    "ffmpeg-version": "9.0",
+    "ffmpeg-version": "9.1",
     "ubuntu-version": "26.04",
     "arch": "arm64"
   },
@@ -89,7 +89,7 @@
     "server": "nginx",
     "server-version": "1.31",
     "build-mode": "--add-dynamic-module",
-    "ffmpeg-version": "9.0",
+    "ffmpeg-version": "9.1",
     "ubuntu-version": "26.04",
     "arch": "amd64"
   },

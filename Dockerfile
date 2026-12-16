@@ -8,7 +8,7 @@ COPY scripts/fetch_latest.sh /usr/local/bin/
 
 FROM fetch AS ffmpeg
 
-ARG FFMPEG_VERSION=9.0
+ARG FFMPEG_VERSION=9.1
 
 RUN fetch_latest.sh ffmpeg.org/releases ffmpeg-${FFMPEG_VERSION}
 
