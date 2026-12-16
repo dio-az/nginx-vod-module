@@ -25,4 +25,4 @@ jobs:
     uses: ./.github/workflows/docker.yml
     with:
       nginx-version: '1.31'
-      ffmpeg-version: '9.0'
+      ffmpeg-version: '9.1'
