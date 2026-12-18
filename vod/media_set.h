@@ -120,6 +120,7 @@ typedef struct {
 	bool_t use_discontinuity;
 	bool_t presentation_end;
 	bool_t cache_mapping;
+	uint32_t presentation_start_offset; // millis, position where the player should start (vod only), 0 = none
 
 	uint32_t clip_count; // number of clips relevant to serve the current request
 	uint32_t sequence_count;
