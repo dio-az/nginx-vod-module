@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.11.4](https://github.com/dio-az/nginx-vod-module/compare/v1.11.3...v1.11.4) (2026-12-18)
+
+### Bug Fixes
+
+- Log subrequest and upstream on child request errors ([#193](https://github.com/dio-az/nginx-vod-module/pull/193))
+- Fix WebVTT cues broken by indented DFXP subtitles ([#191](https://github.com/dio-az/nginx-vod-module/pull/191))
+- Fix spurious clip end warning on subtitle segments ([#192](https://github.com/dio-az/nginx-vod-module/pull/192))
+
 ## [1.11.3](https://github.com/dio-az/nginx-vod-module/compare/v1.11.2...v1.11.3) (2026-11-30)
 
 ### Security
