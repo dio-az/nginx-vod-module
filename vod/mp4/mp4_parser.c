@@ -284,7 +284,7 @@ mp4_parser_parse_hdlr_atom(atom_info_t* atom_info, metadata_parse_context_t* con
 
 	// parse the name / already set
 	tags = &context->media_info.tags;
-	if ((context->parse_params.parse_type & PARSE_FLAG_HDLR_NAME) == 0 || tags->label.data != NULL) {
+	if ((context->parse_params.parse_type & PARSE_FLAG_HDLR_NAME) == 0 || tags->label.len != 0) {
 		return VOD_OK;
 	}
 
@@ -565,7 +565,7 @@ mp4_parser_parse_udta_name_atom(atom_info_t* atom_info, metadata_parse_context_t
 
 	// atom empty/non-existent or name already set
 	tags = &context->media_info.tags;
-	if (name.len == 0 || tags->label.data != NULL) {
+	if (name.len == 0 || tags->label.len != 0) {
 		return VOD_OK;
 	}
 

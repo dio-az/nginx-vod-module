@@ -1183,11 +1183,11 @@ media_set_parse_sequences(
 
 		cur_output->id.len = 0;
 		cur_output->unparsed_clips = NULL;
-		cur_output->tags.lang_str.len = 0;
+		vod_str_null(&cur_output->tags.lang_str);
 		cur_output->tags.language = 0;
-		cur_output->tags.label.len = 0;
+		vod_str_null(&cur_output->tags.label);
 		cur_output->tags.is_forced = 0;
-		cur_output->tags.characteristics.len = 0;
+		vod_str_null(&cur_output->tags.characteristics);
 		cur_output->tags.is_autoselect = 1;
 		cur_output->tags.is_default = -1;
 		vod_memzero(&cur_output->tags.roles, sizeof(cur_output->tags.roles));
