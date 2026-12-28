@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.11.5](https://github.com/dio-az/nginx-vod-module/compare/v1.11.4...v1.11.5) (2026-12-28)
+
+### Bug Fixes
+
+- Fix MP4 stream label parsing for unlabeled sequences ([#200](https://github.com/dio-az/nginx-vod-module/pull/200))
+
 ## [1.11.4](https://github.com/dio-az/nginx-vod-module/compare/v1.11.3...v1.11.4) (2026-12-18)
 
 ### Bug Fixes
