@@ -218,6 +218,7 @@ typedef struct {
 	uint32_t timescale;
 	uint64_t total_frames_duration;
 	uint64_t earliest_pres_time;
+	uint64_t base_media_decode_time;
 } sidx_params_t;
 
 typedef struct {
@@ -1623,6 +1624,31 @@ dash_packager_get_earliest_pres_time(media_set_t* media_set, media_track_t* trac
 	);
 }
 
+static uint64_t
+dash_packager_get_video_decode_time(media_track_t* track, uint64_t clip_pres_time, uint64_t dts) {
+#ifdef DISABLE_PTS_DELAY_COMPENSATION
+	// trun always subtracts the initial delay. Restore it in tfdt when sidx retains it.
+	if (track->frame_count > 0) {
+		dts += track->media_info.u.video.initial_pts_delay;
+	}
+#endif
+
+	return clip_pres_time + dts;
+}
+
+static uint64_t
+dash_packager_get_earliest_decode_time(media_set_t* media_set, media_track_t* track) {
+	if (track->media_info.media_type != MEDIA_TYPE_VIDEO) {
+		// Audio trun entries have no composition offset. Preserve any pts_delay
+		// (for example encoder priming delay) in the fragment timestamp.
+		return dash_packager_get_earliest_pres_time(media_set, track);
+	}
+
+	return dash_packager_get_video_decode_time(
+		track, dash_packager_get_clip_pres_time(media_set, track), track->first_frame_time_offset
+	);
+}
+
 static u_char*
 dash_packager_write_sidx_atom(u_char* p, sidx_params_t* sidx_params, u_char** reference_size) {
 	size_t atom_size = ATOM_HEADER_SIZE + sizeof(sidx_atom_t);
@@ -1666,12 +1692,14 @@ dash_packager_init_sidx_params(media_set_t* media_set, media_sequence_t* sequenc
 	media_clip_filtered_t* cur_clip;
 	media_track_t* track;
 	uint64_t earliest_pres_time;
+	uint64_t earliest_decode_time;
 	uint64_t total_frames_duration;
 	bool_t frame_found = FALSE;
 
 	if (sequence->media_type == MEDIA_TYPE_SUBTITLE) {
 		result->timescale = DASH_TIMESCALE;
 		result->earliest_pres_time = rescale_time(media_set->segment_start_time, 1000, DASH_TIMESCALE);
+		result->base_media_decode_time = result->earliest_pres_time;
 		result->total_frames_duration =
 			rescale_time(media_set->segment_duration, 1000, DASH_TIMESCALE);
 		return;
@@ -1682,6 +1710,7 @@ dash_packager_init_sidx_params(media_set_t* media_set, media_sequence_t* sequenc
 	track = cur_clip->first_track;
 	total_frames_duration = track->total_frames_duration;
 	earliest_pres_time = dash_packager_get_earliest_pres_time(media_set, track);
+	earliest_decode_time = dash_packager_get_earliest_decode_time(media_set, track);
 	frame_found = track->frame_count > 0;
 	cur_clip++;
 
@@ -1690,12 +1719,14 @@ dash_packager_init_sidx_params(media_set_t* media_set, media_sequence_t* sequenc
 		total_frames_duration += track->total_frames_duration;
 		if (!frame_found && track->frame_count > 0) {
 			earliest_pres_time = dash_packager_get_earliest_pres_time(media_set, track);
+			earliest_decode_time = dash_packager_get_earliest_decode_time(media_set, track);
 			frame_found = TRUE;
 		}
 	}
 
 	result->total_frames_duration = total_frames_duration;
 	result->earliest_pres_time = earliest_pres_time;
+	result->base_media_decode_time = earliest_decode_time;
 	result->timescale = DASH_TIMESCALE;
 }
 
@@ -1753,6 +1784,7 @@ dash_packager_simulate_iframe_ranges(
 	input_frame_t* cur_frame;
 	uint64_t clip_pres_time;
 	uint64_t earliest_pres_time = 0;
+	uint64_t earliest_decode_time = 0;
 	uint64_t segment_end;
 	uint64_t segment_end_dts;
 	uint64_t dts;
@@ -1760,6 +1792,7 @@ dash_packager_simulate_iframe_ranges(
 	uint32_t segment_index;
 	uint32_t first_frame_size = 0;
 	uint32_t frame_count;
+	bool_t large_timestamps;
 
 	if (track->media_info.media_type != MEDIA_TYPE_VIDEO) {
 		vod_log_error(
@@ -1821,6 +1854,8 @@ dash_packager_simulate_iframe_ranges(
 					earliest_pres_time = dash_packager_get_frame_pres_time(
 						track, clip_pres_time, dts, cur_frame->pts_delay
 					);
+					earliest_decode_time =
+						dash_packager_get_video_decode_time(track, clip_pres_time, dts);
 				}
 
 				frame_count++;
@@ -1832,13 +1867,15 @@ dash_packager_simulate_iframe_ranges(
 				continue;
 			}
 
+			large_timestamps = earliest_pres_time > UINT_MAX || earliest_decode_time > UINT_MAX;
+
 			callback(
 				context,
 				segment_index,
 				rescale_time(cur_item->duration, segment_durations->timescale, 1000),
-				dash_packager_get_styp_sidx_atoms_size(earliest_pres_time > UINT_MAX),
+				dash_packager_get_styp_sidx_atoms_size(large_timestamps),
 				dash_packager_get_moof_atom_size(
-					track->media_info.media_type, frame_count, 0, earliest_pres_time > UINT_MAX, 0, NULL
+					track->media_info.media_type, frame_count, 0, large_timestamps, 0, NULL
 				)
 					+ ATOM_HEADER_SIZE
 					+ first_frame_size // mdat
@@ -1873,9 +1910,13 @@ dash_packager_build_fragment_header(
 	u_char* p;
 	u_char* sample_size;
 	u_char* reference_size;
+	bool_t large_timestamps;
 
 	// calculate sizes
 	dash_packager_init_sidx_params(media_set, sequence, &sidx_params);
+
+	large_timestamps =
+		sidx_params.earliest_pres_time > UINT_MAX || sidx_params.base_media_decode_time > UINT_MAX;
 
 	mdat_atom_size = ATOM_HEADER_SIZE + sequence->total_frame_size;
 
@@ -1883,15 +1924,13 @@ dash_packager_build_fragment_header(
 		first_track->media_info.media_type,
 		sequence->total_frame_count,
 		sample_description_index,
-		sidx_params.earliest_pres_time > UINT_MAX,
+		large_timestamps,
 		extensions->extra_traf_atoms_size,
 		&traf_atom_size
 	);
 
 	*total_fragment_size =
-		dash_packager_get_styp_sidx_atoms_size(sidx_params.earliest_pres_time > UINT_MAX)
-		+ moof_atom_size
-		+ mdat_atom_size;
+		dash_packager_get_styp_sidx_atoms_size(large_timestamps) + moof_atom_size + mdat_atom_size;
 
 	result_size = *total_fragment_size - sequence->total_frame_size + extensions->mdat_atom_max_size;
 
@@ -1915,7 +1954,7 @@ dash_packager_build_fragment_header(
 	p = vod_copy(p, styp_atom, sizeof(styp_atom));
 
 	// sidx
-	if (sidx_params.earliest_pres_time > UINT_MAX) {
+	if (large_timestamps) {
 		p = dash_packager_write_sidx64_atom(p, &sidx_params, &reference_size);
 	} else {
 		p = dash_packager_write_sidx_atom(p, &sidx_params, &reference_size);
@@ -1934,10 +1973,10 @@ dash_packager_build_fragment_header(
 	p = mp4_fragment_write_tfhd_atom(p, 1, sample_description_index);
 
 	// moof.traf.tfdt
-	if (sidx_params.earliest_pres_time > UINT_MAX) {
-		p = mp4_fragment_write_tfdt64_atom(p, sidx_params.earliest_pres_time);
+	if (large_timestamps) {
+		p = mp4_fragment_write_tfdt64_atom(p, sidx_params.base_media_decode_time);
 	} else {
-		p = mp4_fragment_write_tfdt_atom(p, (uint32_t)sidx_params.earliest_pres_time);
+		p = mp4_fragment_write_tfdt_atom(p, (uint32_t)sidx_params.base_media_decode_time);
 	}
 
 	// moof.traf.trun
