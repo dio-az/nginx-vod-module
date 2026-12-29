@@ -1625,6 +1625,18 @@ dash_packager_get_earliest_pres_time(media_set_t* media_set, media_track_t* trac
 }
 
 static uint64_t
+dash_packager_get_video_decode_time(media_track_t* track, uint64_t clip_pres_time, uint64_t dts) {
+#ifdef DISABLE_PTS_DELAY_COMPENSATION
+	// trun always subtracts the initial delay. Restore it in tfdt when sidx retains it.
+	if (track->frame_count > 0) {
+		dts += track->media_info.u.video.initial_pts_delay;
+	}
+#endif
+
+	return clip_pres_time + dts;
+}
+
+static uint64_t
 dash_packager_get_earliest_decode_time(media_set_t* media_set, media_track_t* track) {
 	if (track->media_info.media_type != MEDIA_TYPE_VIDEO) {
 		// Audio trun entries have no composition offset. Preserve any pts_delay
@@ -1632,9 +1644,9 @@ dash_packager_get_earliest_decode_time(media_set_t* media_set, media_track_t* tr
 		return dash_packager_get_earliest_pres_time(media_set, track);
 	}
 
-	// tfdt is a decode time; the first frame's pts_delay is already written into
-	// the trun composition offset relative to initial_pts_delay.
-	return dash_packager_get_clip_pres_time(media_set, track) + track->first_frame_time_offset;
+	return dash_packager_get_video_decode_time(
+		track, dash_packager_get_clip_pres_time(media_set, track), track->first_frame_time_offset
+	);
 }
 
 static u_char*
@@ -1842,7 +1854,7 @@ dash_packager_simulate_iframe_ranges(
 					earliest_pres_time = dash_packager_get_frame_pres_time(
 						track, clip_pres_time, dts, cur_frame->pts_delay
 					);
-					earliest_decode_time = clip_pres_time + dts;
+					earliest_decode_time = dash_packager_get_video_decode_time(track, clip_pres_time, dts);
 				}
 
 				frame_count++;
