@@ -1854,7 +1854,8 @@ dash_packager_simulate_iframe_ranges(
 					earliest_pres_time = dash_packager_get_frame_pres_time(
 						track, clip_pres_time, dts, cur_frame->pts_delay
 					);
-					earliest_decode_time = dash_packager_get_video_decode_time(track, clip_pres_time, dts);
+					earliest_decode_time =
+						dash_packager_get_video_decode_time(track, clip_pres_time, dts);
 				}
 
 				frame_count++;
@@ -1866,8 +1867,7 @@ dash_packager_simulate_iframe_ranges(
 				continue;
 			}
 
-			large_timestamps =
-				earliest_pres_time > UINT_MAX || earliest_decode_time > UINT_MAX;
+			large_timestamps = earliest_pres_time > UINT_MAX || earliest_decode_time > UINT_MAX;
 
 			callback(
 				context,
@@ -1915,8 +1915,8 @@ dash_packager_build_fragment_header(
 	// calculate sizes
 	dash_packager_init_sidx_params(media_set, sequence, &sidx_params);
 
-	large_timestamps = sidx_params.earliest_pres_time > UINT_MAX
-	                || sidx_params.base_media_decode_time > UINT_MAX;
+	large_timestamps =
+		sidx_params.earliest_pres_time > UINT_MAX || sidx_params.base_media_decode_time > UINT_MAX;
 
 	mdat_atom_size = ATOM_HEADER_SIZE + sequence->total_frame_size;
 
@@ -1929,9 +1929,8 @@ dash_packager_build_fragment_header(
 		&traf_atom_size
 	);
 
-	*total_fragment_size = dash_packager_get_styp_sidx_atoms_size(large_timestamps)
-	                     + moof_atom_size
-	                     + mdat_atom_size;
+	*total_fragment_size =
+		dash_packager_get_styp_sidx_atoms_size(large_timestamps) + moof_atom_size + mdat_atom_size;
 
 	result_size = *total_fragment_size - sequence->total_frame_size + extensions->mdat_atom_max_size;
 
