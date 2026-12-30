@@ -807,27 +807,39 @@ m3u8_builder_build_index_playlist(
 	return VOD_OK;
 }
 
+// returns the track of the adaptation set that is linked by EXT-X-MEDIA
+static media_track_t*
+m3u8_builder_get_media_track(adaptation_set_t* adaptation_set) {
+	// take the last track assuming higher bitrate
+	return adaptation_set->last[-1];
+}
+
+// gets a single track per audio codec (= audio group), the one with the highest bitrate, since the
+// bandwidth of a variant has to cover any rendition of the group, see RFC 8216 section 4.3.4.2
 static uint32_t
-m3u8_builder_get_audio_codec_count(adaptation_sets_t* adaptation_sets, media_track_t** audio_codec_tracks) {
+m3u8_builder_get_audio_codec_tracks(adaptation_sets_t* adaptation_sets, media_track_t** audio_codec_tracks) {
 	adaptation_set_t* last_adaptation_set;
 	adaptation_set_t* cur_adaptation_set;
 	media_track_t* cur_track;
-	uint32_t seen_codecs = 0;
-	uint32_t codec_flag;
 	uint32_t count = 0;
+	uint32_t i;
 
 	cur_adaptation_set = adaptation_sets->first_by_type[MEDIA_TYPE_AUDIO];
 	last_adaptation_set = cur_adaptation_set + adaptation_sets->count[MEDIA_TYPE_AUDIO];
 	for (; cur_adaptation_set < last_adaptation_set; cur_adaptation_set++) {
-		cur_track = cur_adaptation_set->first[0];
-		codec_flag = 1 << (cur_track->media_info.codec_id - VOD_CODEC_ID_AUDIO);
-		if ((seen_codecs & codec_flag) != 0) {
-			continue;
+		cur_track = m3u8_builder_get_media_track(cur_adaptation_set);
+
+		for (i = 0; i < count; i++) {
+			if (audio_codec_tracks[i]->media_info.codec_id == cur_track->media_info.codec_id) {
+				break;
+			}
 		}
 
-		seen_codecs |= codec_flag;
-		*audio_codec_tracks++ = cur_track;
-		count++;
+		if (i >= count) {
+			audio_codec_tracks[count++] = cur_track;
+		} else if (cur_track->media_info.bitrate > audio_codec_tracks[i]->media_info.bitrate) {
+			audio_codec_tracks[i] = cur_track;
+		}
 	}
 
 	return count;
@@ -951,7 +963,7 @@ m3u8_builder_get_media_size(
 	first_adaptation_set = adaptation_sets->first_by_type[media_type];
 	last_adaptation_set = first_adaptation_set + adaptation_sets->count[media_type];
 	for (adaptation_set = first_adaptation_set; adaptation_set < last_adaptation_set; adaptation_set++) {
-		cur_track = adaptation_set->first[0];
+		cur_track = m3u8_builder_get_media_track(adaptation_set);
 
 		result += vod_max(cur_track->media_info.tags.label.len, default_label.len)
 		        + cur_track->media_info.tags.lang_str.len;
@@ -1021,8 +1033,7 @@ m3u8_builder_write_media(
 	first_adaptation_set = adaptation_sets->first_by_type[media_type];
 	last_adaptation_set = first_adaptation_set + adaptation_sets->count[media_type];
 	for (adaptation_set = first_adaptation_set; adaptation_set < last_adaptation_set; adaptation_set++) {
-		// take the last track assuming higher bitrate
-		tracks[media_type] = adaptation_set->last[-1];
+		tracks[media_type] = m3u8_builder_get_media_track(adaptation_set);
 
 		// output EXT-X-MEDIA
 		if (media_type == MEDIA_TYPE_AUDIO) {
@@ -1356,9 +1367,8 @@ m3u8_builder_build_master_playlist(
 
 		max_video_stream_inf += (sizeof(m3u8_stream_inf_audio_group) - 1) + VOD_INT32_LEN;
 
-		// count the number of audio codecs
-		vod_memzero(audio_codec_tracks, sizeof(audio_codec_tracks));
-		variant_set_count = m3u8_builder_get_audio_codec_count(&adaptation_sets, audio_codec_tracks);
+		// output the variants once per audio codec
+		variant_set_count = m3u8_builder_get_audio_codec_tracks(&adaptation_sets, audio_codec_tracks);
 	}
 
 	if (adaptation_sets.count[ADAPTATION_TYPE_SUBTITLE] > 0) {
@@ -1470,20 +1480,13 @@ m3u8_builder_build_master_playlist(
 	}
 
 	// output variants
-	if (variant_set_count > 1) {
+	if (alternative_audio) {
 		last_audio_codec_track = audio_codec_tracks + variant_set_count;
 		for (cur_track_ptr = audio_codec_tracks; cur_track_ptr < last_audio_codec_track; cur_track_ptr++) {
 			p = m3u8_builder_write_variants(p, &adaptation_sets, conf, base_url, media_set, *cur_track_ptr);
 		}
 	} else {
-		p = m3u8_builder_write_variants(
-			p,
-			&adaptation_sets,
-			conf,
-			base_url,
-			media_set,
-			alternative_audio ? adaptation_sets.first_by_type[ADAPTATION_TYPE_AUDIO]->first[0] : NULL
-		);
+		p = m3u8_builder_write_variants(p, &adaptation_sets, conf, base_url, media_set, NULL);
 	}
 
 	// iframes
