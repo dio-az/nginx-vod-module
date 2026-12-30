@@ -607,6 +607,7 @@ Optional fields:
 - `avgBitrate` - an object that can be used to set the average bitrate for the different media
   types, in bits per second. See `bitrate` above for a sample object. If specified, the module will
   use the value to populate the `AVERAGE-BANDWIDTH` attribute of `#EXT-X-STREAM-INF` in HLS.
+  Otherwise, it is estimated from the media, including the container overhead for `mpegts`.
 
 > [!IMPORTANT]
 > The options `label`, `roles`, `accessibility`, `characteristics`, and `forced` are used to group
