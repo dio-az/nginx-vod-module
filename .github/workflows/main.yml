@@ -157,6 +157,8 @@ jobs:
           ./json_parser_test
           ./parse_utils/build.sh
           ./parse_utils_test
+          ./scan_type/build.sh
+          ./scan_type_test
 
   docker:
     name: Build docker image (${{ matrix.arch }})

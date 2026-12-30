@@ -69,6 +69,7 @@
 #define PARSE_FLAG_INITIAL_PTS_DELAY (0x01000000)
 #define PARSE_FLAG_KEY_FRAME_BITRATE (0x02000000)
 #define PARSE_FLAG_PEAK_BITRATE (0x04000000)
+#define PARSE_FLAG_SCAN_TYPE (0x08000000)
 
 // flag groups
 #define PARSE_FLAG_FRAMES_ALL      \
@@ -214,6 +215,13 @@ typedef struct {
 	uint8_t header_size;
 } raw_atom_t;
 
+enum {
+	SCAN_TYPE_UNKNOWN,
+	SCAN_TYPE_PROGRESSIVE,
+	SCAN_TYPE_INTERLACED,
+	SCAN_TYPE_COUNT,
+};
+
 typedef struct {
 	uint8_t profile;
 	uint8_t level;
@@ -226,6 +234,7 @@ typedef struct {
 	uint32_t initial_pts_delay;
 	uint32_t key_frame_bitrate;
 	uint8_t transfer_characteristics;
+	uint8_t scan_type;
 	dovi_video_media_info_t dovi;
 } video_media_info_t;
 

@@ -3,6 +3,53 @@
 #include "avc_parser.h"
 #include "hevc_parser.h"
 
+static vod_status_t
+media_format_get_scan_type(request_context_t* request_context, media_info_t* media_info) {
+	hevc_config_t cfg;
+	vod_status_t rc;
+	void* parser_ctx;
+
+	media_info->u.video.scan_type = SCAN_TYPE_UNKNOWN;
+
+	switch (media_info->codec_id) {
+	case VOD_CODEC_ID_AVC:
+		rc = avc_hevc_parser_init_ctx(request_context, &parser_ctx);
+		if (rc != VOD_OK) {
+			return rc;
+		}
+
+		rc = avc_parser_parse_extra_data(parser_ctx, &media_info->extra_data, NULL, NULL);
+		if (rc != VOD_OK) {
+			// the scan type is only informative, don't fail the request
+			return rc == VOD_ALLOC_FAILED ? rc : VOD_OK;
+		}
+
+		media_info->u.video.scan_type =
+			avc_parser_is_interlaced(parser_ctx) ? SCAN_TYPE_INTERLACED : SCAN_TYPE_PROGRESSIVE;
+		break;
+
+	case VOD_CODEC_ID_HEVC:
+		rc = codec_config_hevc_config_parse(request_context, &media_info->extra_data, &cfg, NULL);
+		if (rc != VOD_OK) {
+			return VOD_OK;
+		}
+
+		// when the flags are equal, the scan type is unknown or signaled per picture
+		if (cfg.progressive_source_flag != cfg.interlaced_source_flag) {
+			media_info->u.video.scan_type =
+				cfg.progressive_source_flag ? SCAN_TYPE_PROGRESSIVE : SCAN_TYPE_INTERLACED;
+		}
+		break;
+
+	default:
+		// vp8 / vp9 / av1 have no interlaced coding tools
+		media_info->u.video.scan_type = SCAN_TYPE_PROGRESSIVE;
+		break;
+	}
+
+	return VOD_OK;
+}
+
 vod_status_t
 media_format_finalize_track(request_context_t* request_context, int parse_type, media_info_t* media_info) {
 	codec_config_get_nal_units_t get_nal_units = NULL;
@@ -17,6 +64,13 @@ media_format_finalize_track(request_context_t* request_context, int parse_type, 
 		break;
 
 	case MEDIA_TYPE_VIDEO:
+		if ((parse_type & PARSE_FLAG_SCAN_TYPE) != 0) {
+			rc = media_format_get_scan_type(request_context, media_info);
+			if (rc != VOD_OK) {
+				return rc;
+			}
+		}
+
 		if ((parse_type & PARSE_FLAG_CODEC_TRANSFER_CHAR) == 0) {
 			break;
 		}

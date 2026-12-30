@@ -16,4 +16,6 @@ vod_status_t avc_parser_is_slice(void* ctx, uint8_t nal_type, bool_t* is_slice);
 
 uint8_t avc_parser_get_transfer_characteristics(void* ctx);
 
+bool_t avc_parser_is_interlaced(void* ctx);
+
 #endif // __AVC_PARSER_H__

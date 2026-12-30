@@ -932,3 +932,19 @@ avc_parser_get_transfer_characteristics(void* context) {
 
 	return 0;
 }
+
+// NOTE: when frame_mbs_only_flag is off, the stream may contain field / mbaff coded pictures
+bool_t
+avc_parser_is_interlaced(void* context) {
+	avc_hevc_parse_ctx_t* ctx = context;
+	avc_sps_t** cur = (avc_sps_t**)ctx->sps.elts;
+	avc_sps_t** end = cur + ctx->sps.nelts;
+
+	for (; cur < end; cur++) {
+		if (*cur != NULL && !(*cur)->frame_mbs_only_flag) {
+			return TRUE;
+		}
+	}
+
+	return FALSE;
+}
