@@ -58,8 +58,10 @@ static const char mpd_adaptation_header_video[] =
 	"        id=\"%uD\"\n"
 	"        group=\"1\"\n"
 	"        contentType=\"video\"\n"
+	"        mimeType=\"%V\"\n"
 	"        lang=\"%V\"\n"
 	"        segmentAlignment=\"true\"\n"
+	"        startWithSAP=\"1\"\n"
 	"        maxWidth=\"%uD\"\n"
 	"        maxHeight=\"%uD\"\n"
 	"        maxFrameRate=\"%V\">\n";
@@ -69,8 +71,10 @@ static const char mpd_adaptation_header_audio[] =
 	"        id=\"%uD\"\n"
 	"        group=\"2\"\n"
 	"        contentType=\"audio\"\n"
+	"        mimeType=\"%V\"\n"
 	"        lang=\"%V\"\n"
-	"        segmentAlignment=\"true\">\n";
+	"        segmentAlignment=\"true\"\n"
+	"        startWithSAP=\"1\">\n";
 
 static const char mpd_adaptation_header_subtitle_smpte_tt[] =
 	"    <AdaptationSet\n"
@@ -821,7 +825,14 @@ dash_packager_write_mpd_period(u_char* p, write_period_context_t* context) {
 			dash_packager_write_frame_rate(max_framerate_duration, DASH_TIMESCALE, &frame_rate);
 
 			p = vod_sprintf(
-				p, mpd_adaptation_header_video, adapt_id++, lang_str, max_width, max_height, &frame_rate
+				p,
+				mpd_adaptation_header_video,
+				adapt_id++,
+				&dash_codecs[reference_track->media_info.codec_id].mime_type,
+				lang_str,
+				max_width,
+				max_height,
+				&frame_rate
 			);
 
 			if (reference_track->media_info.tags.label.len > 0) {
@@ -830,7 +841,13 @@ dash_packager_write_mpd_period(u_char* p, write_period_context_t* context) {
 			break;
 
 		case MEDIA_TYPE_AUDIO:
-			p = vod_sprintf(p, mpd_adaptation_header_audio, adapt_id++, lang_str);
+			p = vod_sprintf(
+				p,
+				mpd_adaptation_header_audio,
+				adapt_id++,
+				&dash_codecs[reference_track->media_info.codec_id].mime_type,
+				lang_str
+			);
 
 			if (reference_track->media_info.tags.label.len > 0) {
 				p = vod_sprintf(p, mpd_label, &reference_track->media_info.tags.label);
@@ -1272,6 +1289,7 @@ dash_packager_build_mpd(
 		// video adaptations
 		+ (((sizeof(mpd_adaptation_header_video) - 1) + 3 * VOD_INT32_LEN + VOD_DASH_MAX_FRAME_RATE_LEN)
 	       + (sizeof(mpd_label) - 1)
+	       + MAX_MIME_TYPE_SIZE
 	       + (sizeof(mpd_adaptation_footer) - 1))
 			  * context.adaptation_sets.count[ADAPTATION_TYPE_VIDEO]
 		// video representations
@@ -1284,7 +1302,7 @@ dash_packager_build_mpd(
 	       + (sizeof(mpd_representation_footer) - 1))
 			  * media_set->track_count[MEDIA_TYPE_VIDEO]
 		// audio adaptations
-		+ (((sizeof(mpd_adaptation_header_audio) - 1) + VOD_INT32_LEN)
+		+ (((sizeof(mpd_adaptation_header_audio) - 1) + VOD_INT32_LEN + MAX_MIME_TYPE_SIZE)
 	       + ((sizeof(mpd_audio_channel_config_eac3) - 1) + VOD_INT32_LEN)
 	       + (sizeof(mpd_label) - 1)
 	       + (sizeof(mpd_adaptation_footer) - 1))
