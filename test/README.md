@@ -74,3 +74,12 @@ Test for the light bitset implementation. To execute the test, run:
 NGINX_SOURCE_DIR=/path/to/nginx NGINX_VOD_MODULE_SOURCE_DIR=/path/to/nginx-vod-module ./build.sh
 ./bitset_test
 ```
+
+### scan_type
+
+Test for the video scan type detection. To execute the test, run:
+
+```sh
+NGINX_SOURCE_DIR=/path/to/nginx NGINX_VOD_MODULE_SOURCE_DIR=/path/to/nginx-vod-module ./build.sh
+./scan_type_test
+```
