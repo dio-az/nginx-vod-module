@@ -48,6 +48,15 @@ verify_test_entries.py - feeds the entries created by setup_test_entries.py to n
 prints a list of nginx-vod-module log lines that do not appear in the provided log file.
 can be executed after running main.py and verify_test_entries.py to get a sense of missing test cases.
 
+### bitrate
+
+Test for the peak bitrate calculation and the MPEG-TS overhead estimation. To execute the test, run:
+
+```sh
+NGINX_SOURCE_DIR=/path/to/nginx NGINX_VOD_MODULE_SOURCE_DIR=/path/to/nginx-vod-module ./build.sh
+./bitrate_test
+```
+
 ### buffer_cache
 
 Stress test for the buffer cache module. To execute the test, run:

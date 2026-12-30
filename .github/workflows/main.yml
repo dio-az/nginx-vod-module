@@ -151,6 +151,8 @@ jobs:
           NGINX_SOURCE_DIR: ../../${{ matrix.server }}
           NGINX_VOD_MODULE_SOURCE_DIR: ../
         run: |
+          ./bitrate/build.sh
+          ./bitrate_test
           ./bitset/build.sh
           ./bitset_test
           ./json_parser/build.sh
