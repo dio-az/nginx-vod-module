@@ -57,6 +57,15 @@ NGINX_SOURCE_DIR=/path/to/nginx NGINX_VOD_MODULE_SOURCE_DIR=/path/to/nginx-vod-m
 ./buffer_cache_test
 ```
 
+### hls_master_playlist
+
+Test for the audio renditions and the bandwidth in the HLS multivariant playlist. To execute the test, run:
+
+```sh
+NGINX_SOURCE_DIR=/path/to/nginx NGINX_VOD_MODULE_SOURCE_DIR=/path/to/nginx-vod-module ./build.sh
+./hls_master_playlist_test
+```
+
 ### json_parser
 
 Test for the JSON parser module. To execute the test, run:
