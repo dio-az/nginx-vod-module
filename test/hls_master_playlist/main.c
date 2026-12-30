@@ -104,6 +104,7 @@ run_test(playlist_test_t* test) {
 
 	vod_memzero(&conf, sizeof(conf));
 	conf.m3u8_version = 6;
+	conf.container_format = HLS_CONTAINER_FMP4; // no container overhead in the bandwidth
 	vod_str_set(&conf.index_file_name_prefix, "index");
 
 	vod_memzero(&encryption_params, sizeof(encryption_params));

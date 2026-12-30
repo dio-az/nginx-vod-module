@@ -12,6 +12,7 @@ fi
 
 # the sections that are not used by the test are dropped, in order to avoid linking the whole module
 cc -Wall -g -ffunction-sections -Wl,--gc-sections -ohls_master_playlist_test \
+	$NGINX_VOD_MODULE_SOURCE_DIR/vod/hls/hls_muxer.c \
 	$NGINX_VOD_MODULE_SOURCE_DIR/vod/hls/m3u8_builder.c \
 	$NGINX_VOD_MODULE_SOURCE_DIR/vod/common.c \
 	$NGINX_VOD_MODULE_SOURCE_DIR/vod/hls/mp4_to_annexb_filter.c \
