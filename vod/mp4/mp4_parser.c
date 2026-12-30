@@ -1717,7 +1717,11 @@ mp4_parser_estimate_key_frame_bitrate(frames_parse_context_t* context, atom_info
 
 static vod_status_t
 mp4_parser_compute_bitrate(
-	frames_parse_context_t* context, atom_info_t* stts, atom_info_t* stsz, atom_info_t* stss, uint32_t segment_duration_millis
+	frames_parse_context_t* context,
+	atom_info_t* stts,
+	atom_info_t* stsz,
+	atom_info_t* stss,
+	segmenter_conf_t* segmenter
 ) {
 	const stts_entry_t* stts_cur;
 	const stts_entry_t* stts_last;
@@ -1735,7 +1739,12 @@ mp4_parser_compute_bitrate(
 	uint32_t frame_duration;
 	uint32_t frame_size;
 	uint32_t timescale = context->media_info->timescale;
-	uint64_t target_duration = ((uint64_t)segment_duration_millis * timescale) / 1000;
+	uint64_t target_duration = ((uint64_t)segmenter->segment_duration * timescale) / 1000;
+	uint64_t segment_limit_millis;
+	uint64_t segment_limit;
+	uint64_t accum_duration = 0;
+	uint32_t segment_index = 0;
+	uint32_t segment_count;
 	uint64_t max_bitrate = 0;
 	uint64_t cur_bitrate;
 	uint64_t seg_duration = 0;
@@ -1793,6 +1802,15 @@ mp4_parser_compute_bitrate(
 		stss_cur++;
 	}
 
+	// init the segment boundaries
+	segment_count = segmenter->get_segment_count(
+		segmenter, rescale_time(context->media_info->full_duration, timescale, 1000)
+	);
+	segment_limit_millis = segmenter->bootstrap_segments_count > 0
+	                         ? segmenter->bootstrap_segments_end[0]
+	                         : segmenter->segment_duration;
+	segment_limit = rescale_time(segment_limit_millis, 1000, timescale);
+
 	// init stts iteration
 	stts_cur = (const stts_entry_t*)(stts->ptr + sizeof(stts_atom_t));
 	stts_last = stts_cur + stts_entries;
@@ -1816,14 +1834,33 @@ mp4_parser_compute_bitrate(
 			}
 		}
 
-		// at a key frame boundary, close the previous segment if long enough
-		if (is_key_frame && frame_index > 0 && seg_duration >= target_duration) {
-			cur_bitrate = (seg_size * 8 * timescale) / seg_duration;
-			if (cur_bitrate > max_bitrate) {
-				max_bitrate = cur_bitrate;
+		// use the same segment boundaries as segmenter_get_segment_durations_accurate
+		if (accum_duration >= segment_limit
+		    && segment_index + 1 < segment_count
+		    && (is_key_frame || !segmenter->align_to_key_frames)) {
+			// NOTE: segments shorter than half the target duration are not considered by the peak
+			// segment bit rate definition, see RFC 8216 section 4.1
+			if (seg_duration >= target_duration / 2 && seg_duration > 0) {
+				cur_bitrate = (seg_size * 8 * timescale) / seg_duration;
+				if (cur_bitrate > max_bitrate) {
+					max_bitrate = cur_bitrate;
+				}
 			}
 			seg_size = 0;
 			seg_duration = 0;
+
+			do {
+				segment_index++;
+				if (segment_index < segmenter->bootstrap_segments_count) {
+					segment_limit_millis = segmenter->bootstrap_segments_end[segment_index];
+				} else {
+					segment_limit_millis =
+						segmenter->bootstrap_segments_total_duration
+						+ (uint64_t)(segment_index - segmenter->bootstrap_segments_count + 1)
+							  * segmenter->segment_duration;
+				}
+				segment_limit = rescale_time(segment_limit_millis, 1000, timescale);
+			} while (accum_duration >= segment_limit && segment_index + 1 < segment_count);
 		}
 
 		// get frame size
@@ -1859,6 +1896,7 @@ mp4_parser_compute_bitrate(
 
 		seg_size += frame_size;
 		seg_duration += frame_duration;
+		accum_duration += frame_duration;
 
 		// advance stts
 		stts_remaining--;
@@ -1873,7 +1911,7 @@ mp4_parser_compute_bitrate(
 	}
 
 	// handle the last segment
-	if (seg_duration > 0) {
+	if (seg_duration > 0 && (seg_duration >= target_duration / 2 || max_bitrate == 0)) {
 		cur_bitrate = (seg_size * 8 * timescale) / seg_duration;
 		if (cur_bitrate > max_bitrate) {
 			max_bitrate = cur_bitrate;
@@ -3469,15 +3507,15 @@ mp4_parser_parse_frames(
 						&cur_track->trak_atom_infos.stts,
 						&cur_track->trak_atom_infos.stsz,
 						&cur_track->trak_atom_infos.stss,
-						segmenter->segment_duration
+						segmenter
 					);
 					if (rc != VOD_OK) {
 						return rc;
 					}
 				}
 
-				// fallback to avg_bitrate if unresolved
-				if (cur_track->media_info.bitrate == 0) {
+				// fallback to avg_bitrate if unresolved, or lower due to ignoring short segments
+				if (cur_track->media_info.bitrate < cur_track->media_info.avg_bitrate) {
 					cur_track->media_info.bitrate = cur_track->media_info.avg_bitrate;
 				}
 			}
