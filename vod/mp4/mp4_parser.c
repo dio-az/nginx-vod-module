@@ -51,6 +51,7 @@
 #define MAX_TOTAL_SIZE_TEST_SAMPLES (100000)
 #define MAX_PTS_DELAY_TEST_SAMPLES (100)
 #define MAX_KEY_FRAME_BITRATE_TEST_SAMPLES (1000)
+#define MAX_PEAK_BITRATE_SEGMENTS (8) // covers segments as short as 1/16 of the target duration
 
 #define OPUS_EXTRA_DATA_MAGIC "OpusHead"
 
@@ -126,6 +127,20 @@ typedef struct {
 	uint32_t auxiliary_info_start_offset;
 	uint32_t auxiliary_info_end_offset;
 } frames_parse_context_t;
+
+// peak bitrate calculation
+typedef struct {
+	uint64_t size;
+	uint64_t duration;
+} peak_bitrate_segment_t;
+
+typedef struct {
+	peak_bitrate_segment_t segments[MAX_PEAK_BITRATE_SEGMENTS]; // the last segments, newest first
+	uint32_t timescale;
+	uint64_t min_duration;
+	uint64_t max_duration;
+	uint64_t bitrate;
+} peak_bitrate_state_t;
 
 typedef struct {
 	trak_atom_infos_t trak_atom_infos;
@@ -1715,6 +1730,39 @@ mp4_parser_estimate_key_frame_bitrate(frames_parse_context_t* context, atom_info
 	return VOD_OK;
 }
 
+// the peak is the largest bitrate of any contiguous set of segments, whose total duration is
+// between 0.5 and 1.5 times the target duration, see RFC 8216 section 4.1
+static void
+mp4_parser_add_peak_bitrate_segment(peak_bitrate_state_t* state, uint64_t size, uint64_t duration) {
+	uint64_t cur_bitrate;
+	uint32_t i;
+
+	vod_memmove(
+		&state->segments[1], &state->segments[0], sizeof(state->segments) - sizeof(state->segments[0])
+	);
+	state->segments[0].size = size;
+	state->segments[0].duration = duration;
+
+	// the target duration can't be shorter than any of the segments
+	state->max_duration = vod_max(state->max_duration, duration + duration / 2);
+
+	// test all the sets that end with this segment
+	size = 0;
+	duration = 0;
+	for (i = 0; i < vod_array_entries(state->segments); i++) {
+		size += state->segments[i].size;
+		duration += state->segments[i].duration;
+		if (duration > state->max_duration) {
+			break;
+		}
+
+		if (duration >= state->min_duration && duration > 0) {
+			cur_bitrate = (size * 8 * state->timescale) / duration;
+			state->bitrate = vod_max(state->bitrate, cur_bitrate);
+		}
+	}
+}
+
 static vod_status_t
 mp4_parser_compute_bitrate(
 	frames_parse_context_t* context,
@@ -1745,10 +1793,9 @@ mp4_parser_compute_bitrate(
 	uint64_t accum_duration = 0;
 	uint32_t segment_index = 0;
 	uint32_t segment_count;
-	uint64_t max_bitrate = 0;
-	uint64_t cur_bitrate;
 	uint64_t seg_duration = 0;
 	uint64_t seg_size = 0;
+	peak_bitrate_state_t peak;
 	bool_t is_key_frame;
 	vod_status_t rc;
 
@@ -1802,6 +1849,12 @@ mp4_parser_compute_bitrate(
 		stss_cur++;
 	}
 
+	// init the peak state, a file shorter than half the target duration is measured as a whole
+	vod_memzero(&peak, sizeof(peak));
+	peak.timescale = timescale;
+	peak.min_duration = vod_min(target_duration / 2, context->media_info->full_duration);
+	peak.max_duration = target_duration + target_duration / 2;
+
 	// init the segment boundaries
 	segment_count = segmenter->get_segment_count(
 		segmenter, rescale_time(context->media_info->full_duration, timescale, 1000)
@@ -1838,14 +1891,7 @@ mp4_parser_compute_bitrate(
 		if (accum_duration >= segment_limit
 		    && segment_index + 1 < segment_count
 		    && (is_key_frame || !segmenter->align_to_key_frames)) {
-			// NOTE: segments shorter than half the target duration are not considered by the peak
-			// segment bit rate definition, see RFC 8216 section 4.1
-			if (seg_duration >= target_duration / 2 && seg_duration > 0) {
-				cur_bitrate = (seg_size * 8 * timescale) / seg_duration;
-				if (cur_bitrate > max_bitrate) {
-					max_bitrate = cur_bitrate;
-				}
-			}
+			mp4_parser_add_peak_bitrate_segment(&peak, seg_size, seg_duration);
 			seg_size = 0;
 			seg_duration = 0;
 
@@ -1911,14 +1957,9 @@ mp4_parser_compute_bitrate(
 	}
 
 	// handle the last segment
-	if (seg_duration > 0 && (seg_duration >= target_duration / 2 || max_bitrate == 0)) {
-		cur_bitrate = (seg_size * 8 * timescale) / seg_duration;
-		if (cur_bitrate > max_bitrate) {
-			max_bitrate = cur_bitrate;
-		}
-	}
+	mp4_parser_add_peak_bitrate_segment(&peak, seg_size, seg_duration);
 
-	context->media_info->bitrate = (uint32_t)max_bitrate;
+	context->media_info->bitrate = (uint32_t)peak.bitrate;
 	return VOD_OK;
 }
 
@@ -3514,7 +3555,7 @@ mp4_parser_parse_frames(
 					}
 				}
 
-				// fallback to avg_bitrate if unresolved, or lower due to ignoring short segments
+				// fallback to avg_bitrate if unresolved, the peak must not be lower than the average
 				if (cur_track->media_info.bitrate < cur_track->media_info.avg_bitrate) {
 					cur_track->media_info.bitrate = cur_track->media_info.avg_bitrate;
 				}

@@ -44,9 +44,15 @@ static peak_test_t peak_tests[] = {
 	{"long gop", 40, 22, 40, {20, 22, 0}, 0, TRUE, last_short, {NULL}, BITRATE(2, 18)},
 	// segments: 0-6, 6-12, 12-22, 22-30, 30-40
 	{"bootstrap", 40, 0, 6, {0}, 2, TRUE, last_short, {"5000", "7000", NULL}, BITRATE(0, 6)},
-	// segments: 0-10, 10-18, 18-28, 28-36, 36-38
-	{"short last segment", 38, 36, 38, {0}, 2, TRUE, last_short, {NULL}, BITRATE(1, 0)},
+	// segments: 0-10, 10-18, 18-28, 28-36, 36-38, the last one is measured together with 28-36
+	{"short last segment", 38, 36, 38, {0}, 2, TRUE, last_short, {NULL}, BITRATE(8, 2)},
 	{"last short", 38, 28, 36, {0}, 2, TRUE, last_short, {NULL}, BITRATE(0, 8)},
+	// segments: 0-17, 17-18, 18-27, 27-36, 17-18 is measured together with 18-27
+	{"short segment", 36, 17, 18, {17, 18, 27, 0}, 0, TRUE, last_short, {NULL}, BITRATE(9, 1)},
+	// same, 17-18 must not lower the bitrate of 18-27
+	{"after short segment", 36, 18, 27, {17, 18, 27, 0}, 0, TRUE, last_short, {NULL}, BITRATE(0, 9)},
+	// segments: 0-2, 2-5, 5-14, 14-23, 23-32, 32-40, the first two are measured together
+	{"short bootstrap", 40, 0, 5, {0}, 0, TRUE, last_short, {"2000", "3000", NULL}, BITRATE(0, 5)},
 	// segments: 0-10, 10-18, 18-28, 28-38
 	{"last long", 38, 28, 36, {0}, 2, TRUE, last_long, {NULL}, BITRATE(2, 8)},
 	// a single segment, shorter than half the segment duration
