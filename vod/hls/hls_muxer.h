@@ -96,6 +96,10 @@ vod_status_t hls_muxer_init_segment(
 
 vod_status_t hls_muxer_process(hls_muxer_state_t* state);
 
+// estimates the bitrate of the mpeg-ts segments of a track, given the bitrate of its elementary stream
+uint32_t
+hls_muxer_estimate_bitrate(media_info_t* media_info, uint32_t bitrate, uint32_t segment_duration_millis);
+
 vod_status_t hls_muxer_simulate_get_iframes(
 	request_context_t* request_context,
 	segment_durations_t* segment_durations,

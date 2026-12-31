@@ -1278,6 +1278,49 @@ m3u8_builder_write_iframe_variants(
 	return p;
 }
 
+// adds the mpeg-ts overhead to the bitrates, which are based on the size of the elementary streams
+static void
+m3u8_builder_add_mpegts_overhead(
+	m3u8_config_t* conf, hls_encryption_params_t* encryption_params, media_set_t* media_set
+) {
+	media_sequence_t* sequence;
+	media_track_t* cur_track;
+	media_info_t* media_info;
+	uint32_t segment_duration = media_set->segmenter_conf->segment_duration;
+	uint32_t video_codec_id;
+	uint32_t media_type;
+
+	// audio only streams use the nominal bitrate
+	if (media_set->track_count[MEDIA_TYPE_VIDEO] == 0) {
+		return;
+	}
+
+	for (cur_track = media_set->filtered_tracks; cur_track < media_set->filtered_tracks_end; cur_track++) {
+		media_info = &cur_track->media_info;
+		media_type = media_info->media_type;
+		if (media_type != MEDIA_TYPE_VIDEO && media_type != MEDIA_TYPE_AUDIO) {
+			continue;
+		}
+
+		// NOTE: a non-video track behaves like AVC
+		video_codec_id = media_type == MEDIA_TYPE_VIDEO ? media_info->codec_id : VOD_CODEC_ID_AVC;
+		if (m3u8_builder_is_fmp4_container(conf->container_format, encryption_params->type, video_codec_id)) {
+			continue;
+		}
+
+		// bitrates that were set explicitly are used as is
+		sequence = cur_track->file_info.source->sequence;
+		if (sequence->bitrate[media_type] == 0 && media_info->bitrate != 0) {
+			media_info->bitrate =
+				hls_muxer_estimate_bitrate(media_info, media_info->bitrate, segment_duration);
+		}
+		if (sequence->avg_bitrate[media_type] == 0 && media_info->avg_bitrate != 0) {
+			media_info->avg_bitrate =
+				hls_muxer_estimate_bitrate(media_info, media_info->avg_bitrate, segment_duration);
+		}
+	}
+}
+
 vod_status_t
 m3u8_builder_build_master_playlist(
 	request_context_t* request_context,
@@ -1308,6 +1351,8 @@ m3u8_builder_build_master_playlist(
 	size_t max_pssh_size = 0;
 	u_char* temp_buffer = NULL;
 #endif // NGX_HAVE_OPENSSL_EVP
+
+	m3u8_builder_add_mpegts_overhead(conf, encryption_params, media_set);
 
 	// get the adaptations sets
 	flags = ADAPTATION_SETS_FLAG_SINGLE_LANG_TRACK | ADAPTATION_SETS_FLAG_MULTI_AUDIO_CODEC;

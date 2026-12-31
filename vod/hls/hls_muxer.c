@@ -17,6 +17,15 @@
 #define DEFAULT_PES_HEADER_FREQ 16
 #define DEFAULT_PES_PAYLOAD_SIZE ((DEFAULT_PES_HEADER_FREQ - 1) * 184 + 170)
 
+// mpeg-ts overhead estimation, in bytes
+#define TS_PACKET_PAYLOAD_SIZE (MPEGTS_PACKET_SIZE - 4)
+#define TS_AVG_PADDING_SIZE (TS_PACKET_PAYLOAD_SIZE / 2) // the last packet of each PES is padded
+#define TS_AUDIO_PES_OVERHEAD (14 + 8 + TS_AVG_PADDING_SIZE) // PES header with pts, PCR
+#define TS_VIDEO_PES_OVERHEAD \
+	(19 + 8 + 6 + TS_AVG_PADDING_SIZE) // PES header with pts & dts, PCR, AUD
+#define ADTS_HEADER_SIZE (7)
+#define AAC_FRAME_SAMPLES (1024)
+
 #define hls_rescale_millis(millis) ((millis) * (HLS_TIMESCALE / 1000))
 
 // typedefs
@@ -981,6 +990,48 @@ done:
 	}
 
 	return VOD_OK;
+}
+
+uint32_t
+hls_muxer_estimate_bitrate(media_info_t* media_info, uint32_t bitrate, uint32_t segment_duration_millis) {
+	uint64_t bytes_per_sec = bitrate / 8;
+
+	switch (media_info->media_type) {
+	case MEDIA_TYPE_VIDEO:
+		// each frame has its own PES
+		// NOTE: min_frame_duration is used only when the number of frames is not known (mkv), since
+		// it doesn't represent the frame rate when the frame rate is variable
+		if (media_info->total_frame_count > 0 && media_info->full_duration > 0) {
+			bytes_per_sec += (uint64_t)media_info->total_frame_count
+			               * media_info->timescale
+			               * TS_VIDEO_PES_OVERHEAD
+			               / media_info->full_duration;
+		} else if (media_info->min_frame_duration > 0) {
+			bytes_per_sec +=
+				(uint64_t)media_info->timescale * TS_VIDEO_PES_OVERHEAD / media_info->min_frame_duration;
+		}
+		break;
+
+	case MEDIA_TYPE_AUDIO:
+		if (media_info->codec_id == VOD_CODEC_ID_AAC) {
+			bytes_per_sec +=
+				(uint64_t)media_info->u.audio.sample_rate * ADTS_HEADER_SIZE / AAC_FRAME_SAMPLES;
+		}
+
+		// several frames are joined to a single PES
+		bytes_per_sec += bytes_per_sec * TS_AUDIO_PES_OVERHEAD / DEFAULT_PES_PAYLOAD_SIZE;
+		break;
+	}
+
+	// packet headers
+	bytes_per_sec = bytes_per_sec * MPEGTS_PACKET_SIZE / TS_PACKET_PAYLOAD_SIZE;
+
+	// PAT & PMT
+	if (segment_duration_millis > 0) {
+		bytes_per_sec += 2 * MPEGTS_PACKET_SIZE * 1000 / segment_duration_millis;
+	}
+
+	return (uint32_t)vod_min(bytes_per_sec * 8, UINT_MAX);
 }
 
 static vod_status_t
