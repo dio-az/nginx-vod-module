@@ -999,7 +999,14 @@ hls_muxer_estimate_bitrate(media_info_t* media_info, uint32_t bitrate, uint32_t 
 	switch (media_info->media_type) {
 	case MEDIA_TYPE_VIDEO:
 		// each frame has its own PES
-		if (media_info->min_frame_duration > 0) {
+		// NOTE: min_frame_duration is used only when the number of frames is not known (mkv), since
+		// it doesn't represent the frame rate when the frame rate is variable
+		if (media_info->total_frame_count > 0 && media_info->full_duration > 0) {
+			bytes_per_sec += (uint64_t)media_info->total_frame_count
+			               * media_info->timescale
+			               * TS_VIDEO_PES_OVERHEAD
+			               / media_info->full_duration;
+		} else if (media_info->min_frame_duration > 0) {
 			bytes_per_sec +=
 				(uint64_t)media_info->timescale * TS_VIDEO_PES_OVERHEAD / media_info->min_frame_duration;
 		}

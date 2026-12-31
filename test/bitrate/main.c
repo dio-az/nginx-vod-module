@@ -222,6 +222,13 @@ test_mpegts_bitrate() {
 	media_info.min_frame_duration = 1800;
 	success &= check_mpegts_bitrate("video 50 fps", &media_info, 800000, 868800);
 
+	// variable frame rate, 250 frames in 10 seconds, same as 25 fps
+	media_info.min_frame_duration = 90;
+	media_info.total_frame_count = 250;
+	media_info.full_duration = 900000;
+	success &= check_mpegts_bitrate("video variable fps", &media_info, 800000, 843256);
+	media_info.total_frame_count = 0;
+
 	// unknown frame rate, no PES overhead
 	media_info.min_frame_duration = 0;
 	success &= check_mpegts_bitrate("video unknown fps", &media_info, 800000, 817712);

@@ -1980,6 +1980,8 @@ mp4_parser_parse_stsz_atom_total_size_estimate_only(atom_info_t* atom_info, fram
 		return rc;
 	}
 
+	context->media_info->total_frame_count = entries;
+
 	if (uniform_size != 0) {
 		context->total_frames_size = (uint64_t)entries * uniform_size;
 		return VOD_OK;
