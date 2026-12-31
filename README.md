@@ -514,6 +514,11 @@ Optional fields:
   start. Setting this parameter is equivalent to passing `/clipFrom/` in the URL.
 - `clipTo` - an integer that contains a timestamp indicating where the returned stream should end.
   Setting this parameter is equivalent to passing `/clipTo/` in the URL.
+- `presentationStartOffset` - an integer, the position in milliseconds from the beginning of the
+  presentation where the player should start playback. Written as
+  `#EXT-X-START:TIME-OFFSET=<offset>,PRECISE=YES` in the HLS playlists: the player loads the segment
+  containing the offset, but renders nothing before it. Ignored for live playlists and when the
+  request is clipped (`clipFrom` above, or `/clipFrom/` in the URL).
 - `cache` - a boolean indicating whether the mapping response should be cached
   ([`vod_mapping_cache`](#vod_mapping_cache)) or not. Defaults to `true`, the response is cached.
 - `closedCaptions` - array of [closed captions](#closed-captions) objects, containing languages and
